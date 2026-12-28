@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Expenses">
+<title>Monthly Living Expense Tracker</title>
+<style>
+  :root { --bg:#f6f7fb; --card:#fff; --text:#1f2430; --muted:#6b7280;
+          --accent:#2563eb; --accent-dark:#1d4ed8; --danger:#dc2626;
+          --ok:#059669; --border:#e5e7eb; --radius:12px; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; padding:0; }
+  body {
+    font-family: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background: var(--bg); color: var(--text);
+    padding: 24px 16px calc(64px + env(safe-area-inset-bottom));
+    -webkit-text-size-adjust: 100%;
+  }
+  .wrap { max-width:1100px; margin:0 auto; }
+  h1 { font-size:1.5rem; margin:0 0 2px; }
+  .sub { color:var(--muted); font-size:.88rem; margin-bottom:16px; }
+  .card { background:var(--card); border:1px solid var(--border);
+          border-radius:var(--radius); padding:18px; margin-bottom:18px;
+          box-shadow:0 1px 2px rgba(0,0,0,.04); }
+  .monthbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:16px; }
+  .monthbar input[type=month] { width:auto; }
+  .summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+             gap:10px; margin-bottom:14px; }
+  .stat { background:#fafbff; border:1px solid var(--border); border-radius:10px; padding:12px; }
+  .stat .k { font-size:.7rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  .stat .v { font-size:1.2rem; font-weight:700; margin-top:4px; }
+  .stat.over .v { color:var(--danger); }
+  .stat.ok .v { color:var(--ok); }
+  table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  th, td { padding:9px 8px; text-align:left; border-bottom:1px solid var(--border); }
+  th { font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  tr:hover td { background:#fafbff; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:999px;
+           background:#eef2ff; color:var(--accent-dark); font-size:.72rem; font-weight:600; }
+  .badge.over { background:#fee2e2; color:var(--danger); }
+  .badge.ok { background:#d1fae5; color:var(--ok); }
+  .btn { padding:9px 14px; border:none; border-radius:8px; font-size:.9rem;
+         font-weight:600; cursor:pointer; background:var(--accent); color:#fff; }
+  .btn:hover { background:var(--accent-dark); }
+  .btn.secondary { background:#eef2ff; color:var(--accent-dark); }
+  .btn.secondary:hover { background:#e0e7ff; }
+  .btn.danger { background:#fee2e2; color:var(--danger); }
+  .btn.danger:hover { background:#fecaca; }
+  .btn.small { padding:4px 9px; font-size:.78rem; }
+  form { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+         gap:12px; align-items:end; }
+  label { display:block; font-size:.78rem; font-weight:600; color:var(--muted);
+          margin-bottom:5px; text-transform:uppercase; letter-spacing:.03em; }
+  input, select { width:100%; padding:9px 11px; border:1px solid var(--border);
+                  border-radius:8px; font-size:.9rem; background:#fff; color:var(--text); }
+  input:focus, select:focus { outline:2px solid var(--accent); outline-offset:1px; border-color:var(--accent); }
+  .error { color:var(--danger); font-size:.8rem; margin-top:6px; min-height:1em; }
+  .status { font-size:.83rem; color:var(--muted); margin-top:8px; min-height:1.1em; }
+  .actions { display:flex; gap:5px; justify-content:flex-end; }
+  .empty { text-align:center; color:var(--muted); padding:24px 8px; }
+  .filters { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+  .filters select, .filters input { width:auto; min-width:130px; }
+  .budget-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  .banner {
+    background:#fef3c7; color:#92400e; border:1px solid #fde68a;
+    padding:10px 14px; border-radius:8px; margin-bottom:14px;
+    font-size:.88rem;
+  }
+  .budget-form {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px;
+  }
+  .budget-form .row { display:flex; align-items:center; gap:8px; }
+  .budget-form .row label {
+    flex:1 1 auto; margin:0; font-size:.82rem; text-transform:none;
+    letter-spacing:0; font-weight:500; color:var(--text);
+  }
+  .budget-form .row input { flex:0 0 110px; text-align:right; }
+
+  .login-screen {
+    position: fixed; inset: 0; background: var(--bg);
+    display: flex; align-items: center; justify-content: center; z-index: 1000;
+  }
+  .login-card {
+    background: #fff; border: 1px solid var(--border); border-radius: 14px;
+    padding: 24px; width: 90%; max-width: 360px;
+    box-shadow: 0 4px 24px rgba(0,0,0,.08);
+  }
+  .login-card h2 { margin: 0 0 16px; font-size: 1.1rem; text-align: center; }
+  .login-card input { margin-bottom: 10px; }
+
+  @media (max-width: 720px) {
+    body { padding: 12px 10px calc(80px + env(safe-area-inset-bottom)); }
+    h1 { font-size: 1.25rem; }
+    .sub { font-size: .8rem; }
+    .card { padding: 14px; border-radius: 10px; }
+
+    .monthbar { gap: 8px; }
+    .monthbar input[type=month] { flex: 1 1 100%; }
+    .monthbar .btn { flex: 1 1 auto; }
+
+    .summary { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .stat { padding: 10px; }
+    .stat .v { font-size: 1.05rem; }
+
+    form { grid-template-columns: 1fr; gap: 10px; }
+    input, select {
+      padding: 12px 12px;
+      font-size: 16px;
+      min-height: 44px;
+    }
+    .btn { min-height: 44px; padding: 12px 16px; font-size: 1rem; }
+    .btn.small { min-height: 36px; padding: 8px 12px; font-size: .85rem; }
+
+    .budget-wrap table { min-width: 560px; }
+
+    #expBody, #expBody tr, #expBody td { display: block; width: 100%; }
+    #expBody thead { display: none; }
+    #expBody tr {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      background: #fff;
+    }
+    #expBody td {
+      border: none;
+      padding: 4px 0;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: .92rem;
+    }
+    #expBody td::before {
+      content: attr(data-label);
+      font-weight: 600;
+      color: var(--muted);
+      font-size: .72rem;
+      text-transform: uppercase;
+      letter-spacing: .03em;
+      flex: 0 0 38%;
+    }
+    #expBody td.num { text-align: right; }
+    #expBody td.actions {
+      justify-content: flex-end;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+    }
+    #expBody td.actions::before { content: ''; flex: 0; }
+
+    .filters { flex-direction: column; }
+    .filters select, .filters input { width: 100%; min-width: 0; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Login screen -->
+<div id="loginScreen" class="login-screen">
+  <div class="login-card">
+    <h2>تسجيل الدخول</h2>
+    <input type="text" id="loginUser" placeholder="اسم المستخدم" autocomplete="username">
+    <input type="password" id="loginPass" placeholder="كلمة المرور" autocomplete="current-password">
+    <button class="btn" id="loginBtn" style="width:100%">دخول</button>
+    <div class="error" id="loginError"></div>
+  </div>
+</div>
+
+<div class="wrap" id="appWrap" style="display:none">
+  <h1>Monthly Living Expense Tracker</h1>
+  <div class="sub">Tracks home & household bills alongside daily lifestyle spending — syncs to your month tabs.</div>
+
+  <div class="monthbar">
+    <label for="monthPicker" style="margin:0">Month</label>
+    <input type="month" id="monthPicker">
+    <button class="btn secondary" id="refresh">Refresh</button>
+    <button class="btn secondary" id="exportCsv">Export CSV</button>
+    <span id="currencyLabel" style="color:var(--muted);font-size:.85rem"></span>
+    <button class="btn secondary" id="logoutBtn" style="margin-left:auto">تسجيل الخروج</button>
+  </div>
+
+  <div id="pastMonthBanner" class="banner" style="display:none">
+    You are viewing a past month. New expenses will be added to this month's tab.
+  </div>
+
+  <div class="card" id="newMonthCard" style="display:none;border-color:#fde68a;background:#fffbeb">
+    <h3 id="newMonthTitle" style="margin:0 0 6px;font-size:1rem"></h3>
+    <div id="newMonthSource" style="color:var(--muted);font-size:.85rem;margin-bottom:12px"></div>
+    <div id="newMonthAnalysis" style="font-size:.9rem;margin-bottom:12px;padding:10px;background:#fff;border-radius:8px;border:1px solid var(--border)"></div>
+    <div id="newMonthBudget" class="budget-form"></div>
+    <div style="margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button class="btn" id="confirmNewMonth">Confirm & Create Month</button>
+      <button class="btn secondary" id="cancelNewMonth">Cancel</button>
+      <span class="status" id="newMonthStatus"></span>
+    </div>
+  </div>
+
+  <div class="summary">
+    <div class="stat"><div class="k">Total Budget</div><div class="v" id="sumBudget">0.00</div></div>
+    <div class="stat"><div class="k">Total Spent</div><div class="v" id="sumSpent">0.00</div></div>
+    <div class="stat"><div class="k">Remaining Balance</div><div class="v" id="sumRemain">0.00</div></div>
+    <div class="stat" id="ratioStat"><div class="k">Spent / Budget</div><div class="v" id="sumRatio">0%</div></div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin:0 0 12px;font-size:1rem">Fixed Monthly Bills</h3>
+    <div id="budgetForm" class="budget-form"></div>
+    <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button class="btn" id="saveBudget">Save Budgets</button>
+      <span class="status" id="budgetStatus"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin:0 0 12px;font-size:1rem">Budget by Category</h3>
+    <div class="budget-wrap">
+      <table>
+        <thead><tr>
+          <th>Category</th><th>Type</th><th class="num">Budgeted</th>
+          <th class="num">Actual</th><th class="num">Remaining</th><th>Status</th>
+        </tr></thead>
+        <tbody id="budgetBody"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="budgetEmpty">No budget rows found.</div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin:0 0 12px;font-size:1rem">Add Daily Expense</h3>
+    <form id="expenseForm" novalidate>
+      <div><label for="date">Date</label><input type="date" id="date" required></div>
+      <div><label for="amount">Amount</label>
+        <input type="number" id="amount" step="0.01" min="0.01" placeholder="0.00" required></div>
+      <div><label for="description">Description</label>
+        <input type="text" id="description" placeholder="e.g. السوق" required></div>
+      <div><label for="payment">Payment</label>
+        <select id="payment">
+          <option>Cash</option><option>Visa</option><option>Debit Card</option>
+        </select></div>
+      <div><label for="category">Category</label>
+        <select id="category" required></select></div>
+      <div><label>&nbsp;</label>
+        <button type="submit" class="btn" style="width:100%">Add</button></div>
+    </form>
+    <div class="error" id="formError"></div>
+    <div class="status" id="formStatus"></div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin:0 0 12px;font-size:1rem">Expense Log</h3>
+    <div class="filters">
+      <select id="catFilter"><option value="">All categories</option></select>
+      <input type="search" id="search" placeholder="Search description…">
+    </div>
+    <table>
+      <thead><tr>
+        <th>Date</th><th>Category</th><th>Description</th>
+        <th>Payment</th><th class="num">Amount</th><th></th>
+      </tr></thead>
+      <tbody id="expBody"></tbody>
+    </table>
+    <div class="empty" id="expEmpty">No expenses yet.</div>
+  </div>
+
+  <!-- Work Expenses (admin only) -->
+  <div class="card" id="workCard" style="display:none">
+    <h3 style="margin:0 0 12px;font-size:1rem">Work Expenses (Admin)</h3>
+    <div class="summary" style="margin-bottom:12px">
+      <div class="stat"><div class="k">Total Budget</div><div class="v" id="workBudget">0.00</div></div>
+      <div class="stat"><div class="k">Total Spent</div><div class="v" id="workSpent">0.00</div></div>
+      <div class="stat"><div class="k">Remaining</div><div class="v" id="workRemain">0.00</div></div>
+    </div>
+    <h4 style="margin:0 0 8px;font-size:.9rem">Budget Sources</h4>
+    <div id="workSources" class="budget-form"></div>
+    <div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button class="btn" id="saveWorkBudget">Save Work Budget</button>
+      <span class="status" id="workBudgetStatus"></span>
+    </div>
+    <h4 style="margin:16px 0 8px;font-size:.9rem">By Category</h4>
+    <table>
+      <thead><tr><th>Category</th><th class="num">Spent</th><th class="num">% of Spent</th></tr></thead>
+      <tbody id="workByCategory"></tbody>
+    </table>
+    <hr style="border:none;border-top:1px solid var(--border);margin:16px 0">
+    <h4 style="margin:0 0 8px;font-size:.9rem">Add Work Expense</h4>
+    <form id="workExpenseForm" novalidate>
+      <div><label for="wDate">Date</label><input type="date" id="wDate" required></div>
+      <div><label for="wAmount">Amount</label>
+        <input type="number" id="wAmount" step="0.01" min="0.01" placeholder="0.00" required></div>
+      <div><label for="wDesc">Description</label>
+        <input type="text" id="wDesc" placeholder="e.g. Uber to client" required></div>
+      <div><label for="wPayment">Payment</label>
+        <select id="wPayment"><option>Cash</option><option>Visa</option><option>Debit Card</option></select></div>
+      <div><label for="wCategory">Category</label>
+        <select id="wCategory">
+          <option>Transportation</option><option>Other</option>
+        </select></div>
+      <div><label>&nbsp;</label>
+        <button type="submit" class="btn" style="width:100%">Add</button></div>
+    </form>
+    <div class="error" id="workFormError"></div>
+    <div class="status" id="workFormStatus"></div>
+    <hr style="border:none;border-top:1px solid var(--border);margin:16px 0">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+      <h4 style="margin:0;font-size:.9rem">Work Expense Log</h4>
+      <button class="btn secondary small" id="exportWorkCsv">Export Work CSV</button>
+    </div>
+    <table>
+      <thead><tr>
+        <th>Date</th><th>Category</th><th>Description</th><th>Payment</th><th class="num">Amount</th><th></th>
+      </tr></thead>
+      <tbody id="workBody"></tbody>
+    </table>
+    <div class="empty" id="workEmpty">No work expenses yet.</div>
+  </div>
+</div>
+
+<script>
+const API_URL = 'https://script.google.com/macros/s/AKfycbyhtEkgkVckpMaiXZbYkVkJJeuo-Hl456NV8CRHBJge4stBvp-UqEKoVDw2AHBdWL9Row/exec';
+
+let session = { user: null, role: null, token: null, username: null };
+let state = { month: null, tab: null, currency: 'EGP', budget: [], expenses: [] };
+let work = { sources: [], byCategory: {}, expenses: [], categories: ['Transportation','Other'], totalBudget: 0, totalSpent: 0 };
+let editingRow = null;
+let editingWorkRow = null;
+const $ = id => document.getElementById(id);
+const money = n => new Intl.NumberFormat(undefined,
+  { minimumFractionDigits:2, maximumFractionDigits:2 }).format(n);
+const esc = s => String(s).replace(/[&<>"']/g,
+  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---------- Session persistence ----------
+
+function saveSession(s) {
+  try { localStorage.setItem('exp_session', JSON.stringify(s)); } catch (_) {}
+  try { sessionStorage.setItem('exp_session', JSON.stringify(s)); } catch (_) {}
+  try { window.name = 'exp_session:' + JSON.stringify(s); } catch (_) {}
+}
+
+function loadSession() {
+  try {
+    const a = localStorage.getItem('exp_session');
+    if (a) return JSON.parse(a);
+  } catch (_) {}
+  try {
+    const b = sessionStorage.getItem('exp_session');
+    if (b) return JSON.parse(b);
+  } catch (_) {}
+  try {
+    if (window.name && window.name.startsWith('exp_session:')) {
+      return JSON.parse(window.name.slice('exp_session:'.length));
+    }
+  } catch (_) {}
+  return null;
+}
+
+function clearSession() {
+  try { localStorage.removeItem('exp_session'); } catch (_) {}
+  try { sessionStorage.removeItem('exp_session'); } catch (_) {}
+  try { window.name = ''; } catch (_) {}
+}
+
+// ---------- API wrappers (fetch to Worker) ----------
+
+function authPayload() {
+  return { username: session.username, sessionToken: session.token };
+}
+
+async function callApi(payload) {
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return res.json();
+}
+
+function loginApi(payload) {
+  return callApi({ ...payload, action: 'LOGIN' });
+}
+
+function api(payload) {
+  return callApi({ ...authPayload(), ...payload });
+}
+
+function getMonthData(month) {
+  return callApi({ ...authPayload(), action: 'getMonthData', month });
+}
+
+function getPreviousBudget(month) {
+  return callApi({ ...authPayload(), action: 'getPreviousBudget', month });
+}
+
+function createMonthFrom(month, sourceMonth) {
+  return callApi({ ...authPayload(), action: 'createMonthFrom', month, sourceMonth });
+}
+
+// ---------- Login / logout ----------
+
+$('loginBtn').addEventListener('click', async () => {
+  $('loginError').textContent = '';
+  const username = $('loginUser').value.trim();
+  const password = $('loginPass').value;
+  if (!username || !password) {
+    $('loginError').textContent = 'أدخل اسم المستخدم وكلمة المرور.';
+    return;
+  }
+  try {
+    const res = await loginApi({ username, password });
+    if (!res.ok) {
+      $('loginError').textContent = res.message || 'بيانات غير صحيحة.';
+      return;
+    }
+    session = { user: res.user, role: res.role, token: res.token, username: res.username };
+    saveSession(session);
+    $('loginScreen').style.display = 'none';
+    $('appWrap').style.display = 'block';
+    $('monthPicker').value = localStorage.getItem('lastMonth') || new Date().toISOString().slice(0,7);
+    loadMonth($('monthPicker').value);
+  } catch (e) {
+    $('loginError').textContent = 'خطأ في الاتصال: ' + (e && e.message ? e.message : e);
+  }
+});
+
+$('logoutBtn').addEventListener('click', () => {
+  clearSession();
+  session = { user: null, role: null, token: null, username: null };
+  $('appWrap').style.display = 'none';
+  $('workCard').style.display = 'none';
+  $('loginScreen').style.display = 'flex';
+  $('loginUser').value = '';
+  $('loginPass').value = '';
+});
+
+function initAuth() {
+  const saved = loadSession();
+  if (saved && saved.username && saved.token) {
+    session = saved;
+    $('loginScreen').style.display = 'none';
+    $('appWrap').style.display = 'block';
+    $('monthPicker').value = localStorage.getItem('lastMonth') || new Date().toISOString().slice(0,7);
+    loadMonth($('monthPicker').value);
+    return;
+  }
+  $('loginScreen').style.display = 'flex';
+}
+
+// ---------- Household logic ----------
+
+async function loadMonth(month) {
+  state.month = month;
+  localStorage.setItem('lastMonth', month);
+  $('formStatus').textContent = 'Loading ' + month + '…';
+  $('newMonthCard').style.display = 'none';
+
+  try {
+    const data = await getMonthData(month);
+    if (!data.ok) {
+      if (data.error === 'unauthorized') {
+        clearSession();
+        $('appWrap').style.display = 'none';
+        $('loginScreen').style.display = 'flex';
+        $('loginError').textContent = 'انتهت الجلسة. سجل الدخول مرة أخرى.';
+        return;
+      }
+      if (data.error && data.error.startsWith('No tab for month')) {
+        await offerNewMonth(month);
+        return;
+      }
+      throw new Error(data.error || 'load failed');
+    }
+    state.tab = data.tab;
+    state.currency = data.currency || 'EGP';
+    state.budget = data.budget || [];
+    state.expenses = data.expenses || [];
+    $('formStatus').textContent = '';
+  } catch (e) {
+    state.budget = []; state.expenses = [];
+    $('formStatus').textContent = 'Could not load: ' + (e.message || e);
+  }
+
+  $('currencyLabel').textContent = 'Currency: ' + state.currency + '  •  Tab: ' + (state.tab || '—');
+
+  const nowMonth = new Date().toISOString().slice(0,7);
+  $('pastMonthBanner').style.display = (month < nowMonth) ? 'block' : 'none';
+
+  buildCategorySelects();
+  renderBudgetForm();
+  renderBudget();
+  renderExpenses();
+  syncDateToMonth();
+  loadWorkMonth(month);
+}
+
+async function offerNewMonth(month) {
+  $('formStatus').textContent = '';
+
+  let prev;
+  try {
+    prev = await getPreviousBudget(month);
+  } catch (e) {
+    $('formStatus').textContent = 'Could not fetch previous month: ' + (e.message || e);
+    return;
+  }
+
+  if (!prev.ok) {
+    $('formStatus').textContent = prev.error || 'No previous month found.';
+    return;
+  }
+
+  $('newMonthTitle').textContent = `Create ${month} from ${prev.fromMonth}`;
+  $('newMonthSource').textContent = `Copying fixed bills from "${prev.fromTab}". Edit values before confirming.`;
+
+  $('newMonthBudget').innerHTML = prev.budget.map((r, i) => `
+    <div class="row">
+      <label for="nb${i}">${esc(r.category)}</label>
+      <input type="number" id="nb${i}" data-cat="${esc(r.category)}"
+             value="${r.budgeted}" step="0.01" min="0">
+    </div>`).join('');
+
+  const totalBudget = prev.budget.reduce((s,r) => s + r.budgeted, 0);
+  const totalSpent  = prev.budget.reduce((s,r) => s + r.actual, 0);
+  const remaining   = totalBudget - totalSpent;
+  const pct         = totalBudget > 0 ? (totalSpent / totalBudget) * 100 : 0;
+
+  $('newMonthAnalysis').innerHTML = `
+    <strong>${prev.fromMonth} analysis:</strong>
+    budget ${money(totalBudget)}, spent ${money(totalSpent)},
+    remaining ${money(remaining)} (${pct.toFixed(0)}% used).
+  `;
+
+  $('newMonthCard').style.display = 'block';
+  $('newMonthCard').dataset.sourceMonth = prev.fromMonth;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function buildCategorySelects() {
+  const cats = state.budget.map(b => b.category).filter(Boolean);
+  const sel = $('category');
+  sel.innerHTML = '<option value="">Select…</option>' +
+    cats.map(c => `<option>${esc(c)}</option>`).join('');
+
+  const f = $('catFilter');
+  const fv = f.value;
+  f.innerHTML = '<option value="">All categories</option>' +
+    cats.map(c => `<option>${esc(c)}</option>`).join('');
+  if (cats.includes(fv)) f.value = fv;
+
+  if (cats.includes('Groceries & Food')) $('category').value = 'Groceries & Food';
+}
+
+function renderBudgetForm() {
+  const wrap = $('budgetForm');
+  if (!wrap) return;
+  wrap.innerHTML = state.budget.map((r, i) => `
+    <div class="row">
+      <label for="b${i}">${esc(r.category)}</label>
+      <input type="number" id="b${i}" data-cat="${esc(r.category)}"
+             value="${r.budgeted}" step="0.01" min="0">
+    </div>`).join('');
+}
+
+function renderBudget() {
+  const b = state.budget;
+  $('budgetBody').innerHTML = b.map(r => {
+    const remaining = r.budgeted - r.actual;
+    let status, cls;
+    if (r.actual === 0) { status = 'Planned'; cls = ''; }
+    else if (r.actual > r.budgeted) { status = 'Over Budget'; cls = 'over'; }
+    else { status = 'Within Budget'; cls = 'ok'; }
+    return `
+      <tr>
+        <td>${esc(r.category)}</td>
+        <td>${esc(r.type)}</td>
+        <td class="num">${money(r.budgeted)}</td>
+        <td class="num">${money(r.actual)}</td>
+        <td class="num">${money(remaining)}</td>
+        <td><span class="badge ${cls}">${status}</span></td>
+      </tr>`;
+  }).join('');
+  $('budgetEmpty').style.display = b.length ? 'none' : 'block';
+
+  const totalB = b.reduce((s,r) => s + r.budgeted, 0);
+  const totalS = b.reduce((s,r) => s + r.actual, 0);
+  $('sumBudget').textContent = money(totalB);
+  $('sumSpent').textContent  = money(totalS);
+  $('sumRemain').textContent = money(totalB - totalS);
+  const ratio = totalB > 0 ? totalS / totalB : 0;
+  $('sumRatio').textContent = (ratio * 100).toFixed(0) + '%';
+  $('ratioStat').className = 'stat ' + (ratio > 1 ? 'over' : 'ok');
+}
+
+function filteredExpenses() {
+  const c = $('catFilter').value;
+  const q = $('search').value.trim().toLowerCase();
+  return state.expenses.filter(e =>
+    (!c || e.category === c) &&
+    (!q || e.description.toLowerCase().includes(q))
+  );
+}
+
+function renderExpenses() {
+  const list = filteredExpenses().sort((a,b) => b.date.localeCompare(a.date));
+  $('expBody').innerHTML = list.map(e => `
+    <tr>
+      <td data-label="Date">${esc(e.date)}</td>
+      <td data-label="Category"><span class="badge">${esc(e.category || '—')}</span></td>
+      <td data-label="Description">${esc(e.description)}</td>
+      <td data-label="Payment">${esc(e.payment)}</td>
+      <td data-label="Amount" class="num">${money(e.amount)}</td>
+      <td class="actions">
+        <button class="btn secondary small" data-edit="${e.row}">Edit</button>
+        <button class="btn danger small" data-del="${e.row}">Delete</button>
+      </td>
+    </tr>`).join('');
+  $('expEmpty').style.display = list.length ? 'none' : 'block';
+}
+
+function syncDateToMonth() {
+  const today = new Date();
+  const todayMonth = today.toISOString().slice(0,7);
+  $('date').value = state.month === todayMonth
+    ? today.toISOString().slice(0,10)
+    : state.month + '-01';
+  if ($('wDate')) {
+    $('wDate').value = state.month === todayMonth
+      ? today.toISOString().slice(0,10)
+      : state.month + '-01';
+  }
+}
+
+$('monthPicker').addEventListener('change', e => {
+  editingRow = null;
+  editingWorkRow = null;
+  $('expenseForm').reset();
+  document.querySelector('#expenseForm button[type=submit]').textContent = 'Add';
+  if ($('workExpenseForm')) {
+    $('workExpenseForm').reset();
+    document.querySelector('#workExpenseForm button[type=submit]').textContent = 'Add';
+  }
+  loadMonth(e.target.value);
+});
+
+$('saveBudget').addEventListener('click', async () => {
+  $('budgetStatus').textContent = 'Saving…';
+  const budgets = [...document.querySelectorAll('#budgetForm input')]
+    .map(inp => ({ category: inp.dataset.cat, amount: parseFloat(inp.value) || 0 }));
+  try {
+    const data = await api({ action:'saveBudget', month: state.month, budgets });
+    $('budgetStatus').textContent = data.ok ? 'Saved.' : 'Save failed.';
+    if (data.ok) await loadMonth(state.month);
+  } catch (e) {
+    $('budgetStatus').textContent = 'Save failed: ' + (e.message || e);
+  }
+});
+
+$('confirmNewMonth').addEventListener('click', async () => {
+  const month = state.month;
+  const sourceMonth = $('newMonthCard').dataset.sourceMonth;
+  $('newMonthStatus').textContent = 'Creating…';
+
+  try {
+    const res = await createMonthFrom(month, sourceMonth);
+    if (!res.ok) throw new Error(res.error || 'create failed');
+
+    const budgets = [...document.querySelectorAll('#newMonthBudget input')]
+      .map(inp => ({ category: inp.dataset.cat, amount: parseFloat(inp.value) || 0 }));
+    await api({ action:'saveBudget', month, budgets });
+
+    $('newMonthStatus').textContent = 'Created.';
+    $('newMonthCard').style.display = 'none';
+    await loadMonth(month);
+  } catch (e) {
+    $('newMonthStatus').textContent = 'Failed: ' + (e.message || e);
+  }
+});
+
+$('cancelNewMonth').addEventListener('click', () => {
+  $('newMonthCard').style.display = 'none';
+});
+
+$('expenseForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('formError').textContent = ''; $('formStatus').textContent = '';
+  const entry = {
+    date: $('date').value,
+    category: $('category').value,
+    type: '',
+    description: $('description').value.trim(),
+    payment: $('payment').value,
+    amount: parseFloat($('amount').value)
+  };
+  if (!entry.date || !entry.category || !entry.description || !(entry.amount > 0)) {
+    $('formError').textContent = 'Fill in date, category, description, and a positive amount.';
+    return;
+  }
+  if (entry.date.slice(0,7) !== state.month) {
+    $('formError').textContent = `Date ${entry.date} is not in ${state.month}.`;
+    return;
+  }
+  $('formStatus').textContent = 'Saving…';
+  try {
+    if (editingRow) {
+      const data = await api({ action:'update', month: state.month, row: editingRow, entry });
+      if (!data.ok) throw new Error(data.error || 'update failed');
+      editingRow = null;
+      document.querySelector('#expenseForm button[type=submit]').textContent = 'Add';
+      $('formStatus').textContent = 'Updated.';
+    } else {
+      const data = await api({ action:'add', month: state.month, entry });
+      if (!data.ok) throw new Error(data.error || 'save failed');
+      $('formStatus').textContent = 'Saved.';
+    }
+    $('expenseForm').reset();
+    await loadMonth(state.month);
+  } catch (err) {
+    $('formError').textContent = 'Save failed: ' + (err.message || err);
+  }
+});
+
+$('expBody').addEventListener('click', async e => {
+  const editBtn = e.target.closest('[data-edit]');
+  const delBtn  = e.target.closest('[data-del]');
+  if (editBtn) {
+    const row = Number(editBtn.dataset.edit);
+    const en = state.expenses.find(x => x.row === row);
+    if (!en) return;
+    editingRow = row;
+    $('date').value = en.date;
+    $('category').value = en.category;
+    $('description').value = en.description;
+    $('payment').value = en.payment;
+    $('amount').value = en.amount;
+    document.querySelector('#expenseForm button[type=submit]').textContent = 'Update Expense';
+    window.scrollTo({ top: 0, behavior:'smooth' });
+  }
+  if (delBtn) {
+    if (!confirm('Delete this expense?')) return;
+    $('formStatus').textContent = 'Deleting…';
+    const data = await api({ action:'delete', month: state.month, row: Number(delBtn.dataset.del) });
+    $('formStatus').textContent = data.ok ? 'Deleted.' : 'Delete failed.';
+    await loadMonth(state.month);
+  }
+});
+
+['catFilter','search'].forEach(id => $(id).addEventListener('input', renderExpenses));
+$('refresh').addEventListener('click', () => loadMonth(state.month));
+
+$('exportCsv').addEventListener('click', () => {
+  const header = ['Date','Category','Description','Payment','Amount'];
+  const lines = [header.join(',')].concat(filteredExpenses().map(e =>
+    [e.date,e.category,e.description,e.payment,e.amount]
+      .map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')));
+  const blob = new Blob([lines.join('\n')], { type:'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `expenses-${state.month}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+// ---------- Work Expenses logic ----------
+
+function loadWorkMonth(month) {
+  if (!session.username || session.role !== 'ADMIN') {
+    $('workCard').style.display = 'none';
+    return;
+  }
+  $('workCard').style.display = 'block';
+  api({ action:'getWorkMonthData', month }).then(res => {
+    if (!res.ok) {
+      $('workFormStatus').textContent = res.error || 'Could not load work data.';
+      return;
+    }
+    work.sources = res.sources || [];
+    work.byCategory = res.byCategory || {};
+    work.expenses = res.expenses || [];
+    work.categories = res.categories || work.categories;
+    work.totalBudget = res.totalBudget || 0;
+    work.totalSpent = res.totalSpent || 0;
+    renderWork();
+  }).catch(e => {
+    $('workFormStatus').textContent = 'Could not load work data: ' + (e.message || e);
+  });
+}
+
+function renderWork() {
+  $('workSources').innerHTML = work.sources.map((s, i) => `
+    <div class="row">
+      <label for="ws${i}">${esc(s.name)}</label>
+      <input type="number" id="ws${i}" data-name="${esc(s.name)}"
+             value="${s.budgeted || 0}" step="0.01" min="0">
+    </div>`).join('');
+
+  $('workBudget').textContent = money(work.totalBudget);
+  $('workSpent').textContent = money(work.totalSpent);
+  $('workRemain').textContent = money(work.totalBudget - work.totalSpent);
+
+  const totalSpent = work.totalSpent || 0;
+  $('workByCategory').innerHTML = Object.keys(work.byCategory).map(cat => {
+    const v = work.byCategory[cat] || 0;
+    const pct = totalSpent > 0 ? (v / totalSpent * 100).toFixed(0) : 0;
+    return `<tr><td>${esc(cat)}</td><td class="num">${money(v)}</td><td class="num">${pct}%</td></tr>`;
+  }).join('');
+
+  const list = work.expenses.slice().sort((a,b) => b.date.localeCompare(a.date));
+  $('workBody').innerHTML = list.map(e => `
+    <tr>
+      <td data-label="Date">${esc(e.date)}</td>
+      <td data-label="Category"><span class="badge">${esc(e.category)}</span></td>
+      <td data-label="Description">${esc(e.description)}</td>
+      <td data-label="Payment">${esc(e.payment)}</td>
+      <td data-label="Amount" class="num">${money(e.amount)}</td>
+      <td class="actions">
+        <button class="btn secondary small" data-work-edit="${e.row}">Edit</button>
+        <button class="btn danger small" data-work-del="${e.row}">Delete</button>
+      </td>
+    </tr>`).join('');
+  $('workEmpty').style.display = list.length ? 'none' : 'block';
+}
+
+$('saveWorkBudget').addEventListener('click', async () => {
+  $('workBudgetStatus').textContent = 'Saving…';
+  const sources = [...document.querySelectorAll('#workSources input')]
+    .map(inp => ({ name: inp.dataset.name, amount: parseFloat(inp.value) || 0 }));
+  try {
+    const data = await api({ action:'saveWorkBudget', month: state.month, sources });
+    $('workBudgetStatus').textContent = data.ok ? 'Saved.' : 'Save failed.';
+    if (data.ok) loadWorkMonth(state.month);
+  } catch (e) {
+    $('workBudgetStatus').textContent = 'Save failed: ' + (e.message || e);
+  }
+});
+
+$('workExpenseForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('workFormError').textContent = ''; $('workFormStatus').textContent = '';
+  const entry = {
+    date: $('wDate').value,
+    category: $('wCategory').value,
+    description: $('wDesc').value.trim(),
+    payment: $('wPayment').value,
+    amount: parseFloat($('wAmount').value)
+  };
+  if (!entry.date || !entry.description || !(entry.amount > 0)) {
+    $('workFormError').textContent = 'Fill in date, description, and amount.';
+    return;
+  }
+  if (entry.date.slice(0,7) !== state.month) {
+    $('workFormError').textContent = `Date ${entry.date} is not in ${state.month}.`;
+    return;
+  }
+  $('workFormStatus').textContent = 'Saving…';
+  try {
+    if (editingWorkRow) {
+      const data = await api({ action:'updateWorkExpense', month: state.month, row: editingWorkRow, entry });
+      if (!data.ok) throw new Error(data.error || 'update failed');
+      editingWorkRow = null;
+      document.querySelector('#workExpenseForm button[type=submit]').textContent = 'Add';
+      $('workFormStatus').textContent = 'Updated.';
+    } else {
+      const data = await api({ action:'addWorkExpense', month: state.month, entry });
+      if (!data.ok) throw new Error(data.error || 'save failed');
+      $('workFormStatus').textContent = 'Saved.';
+    }
+    $('workExpenseForm').reset();
+    $('wDate').value = state.month === new Date().toISOString().slice(0,7)
+      ? new Date().toISOString().slice(0,10) : state.month + '-01';
+    loadWorkMonth(state.month);
+  } catch (err) {
+    $('workFormError').textContent = 'Save failed: ' + (err.message || err);
+  }
+});
+
+$('workBody').addEventListener('click', async e => {
+  const editBtn = e.target.closest('[data-work-edit]');
+  const delBtn  = e.target.closest('[data-work-del]');
+  if (editBtn) {
+    const row = Number(editBtn.dataset.workEdit);
+    const en = work.expenses.find(x => x.row === row);
+    if (!en) return;
+    editingWorkRow = row;
+    $('wDate').value = en.date;
+    $('wCategory').value = en.category;
+    $('wDesc').value = en.description;
+    $('wPayment').value = en.payment;
+    $('wAmount').value = en.amount;
+    document.querySelector('#workExpenseForm button[type=submit]').textContent = 'Update';
+    window.scrollTo({ top: 0, behavior:'smooth' });
+  }
+  if (delBtn) {
+    if (!confirm('Delete this work expense?')) return;
+    $('workFormStatus').textContent = 'Deleting…';
+    const data = await api({ action:'deleteWorkExpense', month: state.month, row: Number(delBtn.dataset.workDel) });
+    $('workFormStatus').textContent = data.ok ? 'Deleted.' : 'Delete failed.';
+    loadWorkMonth(state.month);
+  }
+});
+
+$('exportWorkCsv').addEventListener('click', () => {
+  const header = ['Date','Category','Description','Payment','Amount'];
+  const lines = [header.join(',')].concat(work.expenses.map(e =>
+    [e.date,e.category,e.description,e.payment,e.amount]
+      .map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')));
+  const blob = new Blob([lines.join('\n')], { type:'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `work-expenses-${state.month}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+// boot
+initAuth();
+</script>
+</body>
+</html>
